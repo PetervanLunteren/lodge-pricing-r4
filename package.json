@@ -1,0 +1,10 @@
+{
+  "name": "lodge-pricing-r4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate-data.js",
+    "test": "node --test",
+    "start": "npx http-server -c-1 ."
+  }
+}
