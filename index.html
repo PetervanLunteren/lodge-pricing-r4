@@ -10,6 +10,8 @@
     body { font: 15px/1.5 system-ui, sans-serif; color: #222; max-width: 960px; margin: 0 auto; padding: 16px; }
     h1 { font-size: 22px; margin: 0 0 4px; }
     p { margin: 4px 0 12px; }
+    #controls { display: flex; align-items: center; gap: 10px; }
+    #controls input { flex: 1; max-width: 360px; }
     #map { height: 540px; border: 1px solid #bbb; }
     #legend { margin: 8px 0 20px; font-size: 13px; }
     #legend span { margin-right: 16px; white-space: nowrap; }
@@ -25,6 +27,12 @@
   <h1>Lodge prices in <span id="conservancy"></span></h1>
   <p>A lodge costs more per night when more wildlife is near it. All lodges, animals and detections are made up.</p>
 
+  <p id="controls">
+    <label for="window">Look-back window</label>
+    <input id="window" type="range" min="1" max="30" step="1" value="7">
+    <strong class="window-days"></strong>
+  </p>
+
   <div id="map"></div>
   <div id="legend"></div>
 
@@ -38,8 +46,9 @@
   <p class="note">
     Prices as of <span id="as-of"></span>, in USD per night.
     Price = base rate × (1 + 0.3 × tanh(score / 100)), kept between the floor and the ceiling of the lodge.
-    The score counts camera trap detections within 2 km in the last 7 days, weighted by species,
+    The score counts camera trap detections within 2 km in the last <span class="window-days"></span>, weighted by species,
     plus 10 points for each collared animal within 1 km in the last 24 hours.
+    The lines on the map are the tracks of the collared animals over the last <span class="window-days"></span>.
   </p>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

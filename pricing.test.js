@@ -87,6 +87,17 @@ test('only detections from the last 7 days count', () => {
   assert.equal(score({ observations: [seen('Panthera leo', { hours: -1 })] }), 0);
 });
 
+test('the detection window follows the config, the collar window does not', () => {
+  const data = scene({
+    observations: [seen('Panthera leo', { hours: 8 * 24 })],
+    collarFixes: [fix('Sankau', { hours: 25 })],
+  });
+  const wide = { ...DEFAULT_CONFIG, cameraWindowHours: 30 * 24 };
+  assert.deepEqual(wildlifeScore(lodge, data, wide), { score: 6, detections: 6, collars: 0 });
+  const narrow = { ...DEFAULT_CONFIG, cameraWindowHours: 24 };
+  assert.equal(wildlifeScore(lodge, scene({ observations: [seen('Panthera leo', { hours: 30 })] }), narrow).score, 0);
+});
+
 test('detections are weighted by species and multiplied by count', () => {
   assert.equal(score({ observations: [seen('Loxodonta africana', { count: 4 })] }), 12);
   assert.ok(score({ observations: [seen('Panthera pardus')] }) > score({ observations: [seen('Aepyceros melampus')] }));

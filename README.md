@@ -35,6 +35,10 @@ price = clamp(base × (1 + 0.3 × tanh(S / S0)), floor, ceiling)
 lodge in the last 7 days, plus 10 for each collared animal within 1 km in the
 last 24 hours. Weights and `S0` are in `DEFAULT_CONFIG` in `pricing.js`.
 
+The slider on the page sets the look-back window for the detections, from 1 to
+30 days, and the length of the animal tracks on the map. The default is 7 days.
+`S0` does not change with the window, so a longer window gives higher prices.
+
 "Today" is the `asOf` time in `data.json`, not the clock of the browser, so the
 demo keeps working when the data gets older.
 

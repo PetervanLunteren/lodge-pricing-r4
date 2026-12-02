@@ -16,6 +16,7 @@ const CAMERA_COLOUR = '#ffffff';
 
 const usd = (amount) => `$${amount.toLocaleString('en-US')}`;
 const utc = (ms) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+const daysText = (days) => (days === 1 ? '1 day' : `${days} days`);
 
 // Builds an element with one line of text per entry, the first one bold.
 function lines(...texts) {
@@ -38,83 +39,12 @@ function dot(position, colour, radius) {
   });
 }
 
-function drawTable(rows) {
-  const body = document.querySelector('#lodges tbody');
-  for (const row of rows) {
-    const tr = body.insertRow();
-    const parts = `cameras ${row.detections.toFixed(1)}, collars ${row.collars}`;
-    const note = row.price === row.ceiling ? ' (ceiling)' : '';
-    const cells = [row.name, usd(row.baseRate), `${row.score.toFixed(1)} (${parts})`, usd(row.price) + note];
-    for (const text of cells) tr.insertCell().textContent = text;
-  }
-}
-
-function drawMap(data, rows, asOf) {
-  const satellite = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 17, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics and the GIS User Community' },
-  );
-  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 17,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  });
-
-  const lodges = L.layerGroup(
-    rows.map((row) =>
-      dot(row, LODGE_COLOUR, 8).bindTooltip(lines(usd(row.price), row.name), {
-        permanent: true,
-        direction: 'top',
-        offset: [0, -8],
-      }),
-    ),
-  );
-
-  const since = asOf - DEFAULT_CONFIG.cameraWindowHours * HOUR_MS;
-  const recent = new Map();
-  for (const obs of data.observations) {
-    const time = parseTimestamp(obs.eventStart);
-    if (time >= since && time <= asOf) recent.set(obs.deploymentID, (recent.get(obs.deploymentID) ?? 0) + 1);
-  }
-  const cameras = L.layerGroup(
-    data.deployments.map((deployment) =>
-      dot(deployment, CAMERA_COLOUR, 4).bindPopup(
-        lines(`Camera trap ${deployment.deploymentID}`, `${recent.get(deployment.deploymentID) ?? 0} detections in the last 7 days`),
-      ),
-    ),
-  );
-
-  // Fixes are in time order, so the last one seen per animal is its last position.
-  const lastFix = new Map();
-  for (const fix of data.collarFixes) lastFix.set(fix['individual-local-identifier'], fix);
-  const animals = L.layerGroup(
-    [...lastFix.values()].map((fix) => {
-      const animal = ANIMALS[fix['individual-taxon-canonical-name']];
-      const position = { latitude: fix['location-lat'], longitude: fix['location-long'] };
-      return dot(position, animal.colour, 6).bindPopup(
-        lines(fix['individual-local-identifier'], animal.label, `Last fix ${utc(parseTimestamp(fix.timestamp))}`),
-      );
-    }),
-  );
-
-  const map = L.map('map', { layers: [satellite, cameras, animals, lodges] });
-  L.control
-    .layers(
-      { Satellite: satellite, OpenStreetMap: osm },
-      { Lodges: lodges, 'Camera traps': cameras, 'Collared animals': animals },
-      { collapsed: false },
-    )
-    .addTo(map);
-  L.control.scale({ imperial: false }).addTo(map);
-  const points = [...data.lodges, ...data.deployments].map((p) => [p.latitude, p.longitude]);
-  map.fitBounds(points, { padding: [30, 30] });
-}
-
 function drawLegend() {
   const legend = document.querySelector('#legend');
   const entries = [
     ['Lodge', LODGE_COLOUR],
     ['Camera trap', CAMERA_COLOUR],
-    ...Object.values(ANIMALS).map((animal) => [`${animal.label} (collared)`, animal.colour]),
+    ...Object.values(ANIMALS).map((animal) => [`${animal.label} (collared, with track)`, animal.colour]),
   ];
   for (const [label, colour] of entries) {
     const item = document.createElement('span');
@@ -133,10 +63,108 @@ data.observations = data.observations.filter((obs) => !isSensitive(obs.scientifi
 data.collarFixes = data.collarFixes.filter((fix) => !isSensitive(fix['individual-taxon-canonical-name']));
 
 const asOf = parseTimestamp(data.asOf);
-const rows = priceLodges(data);
+
+// One track per collared animal, in time order as in the data file.
+const tracks = new Map();
+for (const fix of data.collarFixes) {
+  const name = fix['individual-local-identifier'];
+  if (!tracks.has(name)) tracks.set(name, { name, animal: ANIMALS[fix['individual-taxon-canonical-name']], fixes: [] });
+  tracks.get(name).fixes.push({
+    time: parseTimestamp(fix.timestamp),
+    latitude: fix['location-lat'],
+    longitude: fix['location-long'],
+  });
+}
+
+// --- map, built once --------------------------------------------------------
+
+const satellite = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 17, attribution: 'Tiles &copy; Esri, Maxar, Earthstar Geographics and the GIS User Community' },
+);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+});
+const layers = {
+  tracks: L.layerGroup(),
+  cameras: L.layerGroup(),
+  animals: L.layerGroup(),
+  lodges: L.layerGroup(),
+};
+const map = L.map('map', { layers: [satellite, ...Object.values(layers)] });
+L.control
+  .layers(
+    { Satellite: satellite, OpenStreetMap: osm },
+    { Lodges: layers.lodges, 'Camera traps': layers.cameras, 'Collared animals': layers.animals, Tracks: layers.tracks },
+    { collapsed: false },
+  )
+  .addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+map.fitBounds(
+  [...data.lodges, ...data.deployments].map((p) => [p.latitude, p.longitude]),
+  { padding: [30, 30] },
+);
+
+// --- everything that depends on the look-back window ------------------------
+
+// The window sets how far back camera detections count and how much of each
+// track is drawn. The collar bonus keeps its own 24 hour window.
+function draw(days) {
+  const config = { ...DEFAULT_CONFIG, cameraWindowHours: days * 24 };
+  const since = asOf - config.cameraWindowHours * HOUR_MS;
+  const rows = priceLodges(data, config);
+
+  document.querySelectorAll('.window-days').forEach((el) => (el.textContent = daysText(days)));
+
+  const body = document.querySelector('#lodges tbody');
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    const parts = `cameras ${row.detections.toFixed(1)}, collars ${row.collars}`;
+    const note = row.price === row.ceiling ? ' (ceiling)' : '';
+    const cells = [row.name, usd(row.baseRate), `${row.score.toFixed(1)} (${parts})`, usd(row.price) + note];
+    for (const text of cells) tr.insertCell().textContent = text;
+  }
+
+  // Redrawn in this order, so tracks lie under the markers.
+  Object.values(layers).forEach((layer) => layer.clearLayers());
+
+  for (const track of tracks.values()) {
+    const path = track.fixes.filter((fix) => fix.time >= since).map((fix) => [fix.latitude, fix.longitude]);
+    L.polyline(path, { color: track.animal.colour, weight: 2, opacity: 0.9, interactive: false }).addTo(layers.tracks);
+  }
+
+  const detections = new Map();
+  for (const obs of data.observations) {
+    const time = parseTimestamp(obs.eventStart);
+    if (time >= since && time <= asOf) detections.set(obs.deploymentID, (detections.get(obs.deploymentID) ?? 0) + 1);
+  }
+  for (const deployment of data.deployments) {
+    const count = detections.get(deployment.deploymentID) ?? 0;
+    dot(deployment, CAMERA_COLOUR, 4)
+      .bindPopup(lines(`Camera trap ${deployment.deploymentID}`, `${count} detections in the last ${daysText(days)}`))
+      .addTo(layers.cameras);
+  }
+
+  for (const track of tracks.values()) {
+    const last = track.fixes[track.fixes.length - 1];
+    dot(last, track.animal.colour, 6)
+      .bindPopup(lines(track.name, track.animal.label, `Last fix ${utc(last.time)}`))
+      .addTo(layers.animals);
+  }
+
+  for (const row of rows) {
+    dot(row, LODGE_COLOUR, 8)
+      .bindTooltip(lines(usd(row.price), row.name), { permanent: true, direction: 'top', offset: [0, -8] })
+      .addTo(layers.lodges);
+  }
+}
 
 document.querySelector('#conservancy').textContent = data.conservancy;
 document.querySelector('#as-of').textContent = utc(asOf);
-drawTable(rows);
-drawMap(data, rows, asOf);
 drawLegend();
+
+const slider = document.querySelector('#window');
+slider.addEventListener('input', () => draw(Number(slider.value)));
+draw(Number(slider.value));
