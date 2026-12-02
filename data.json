@@ -5,7 +5,8 @@
     {"name":"Riverbend Tented Camp","latitude":-1.28205,"longitude":35.17749,"baseRate":650,"floor":500,"ceiling":900},
     {"name":"Kopje House","latitude":-1.27755,"longitude":35.21797,"baseRate":480,"floor":380,"ceiling":650},
     {"name":"Acacia Ridge Lodge","latitude":-1.32252,"longitude":35.21347,"baseRate":820,"floor":650,"ceiling":900},
-    {"name":"Plains Edge Camp","latitude":-1.32701,"longitude":35.17299,"baseRate":320,"floor":250,"ceiling":450}
+    {"name":"Plains Edge Camp","latitude":-1.32701,"longitude":35.17299,"baseRate":320,"floor":250,"ceiling":450},
+    {"name":"Twiga Hill Camp","latitude":-1.26406,"longitude":35.21797,"baseRate":560,"floor":450,"ceiling":780}
   ],
   "deployments": [
     {"deploymentID":"CT01","latitude":-1.27485,"longitude":35.17299,"deploymentStart":"2026-11-02T14:00:00Z","deploymentEnd":"2026-12-02T14:00:00Z"},

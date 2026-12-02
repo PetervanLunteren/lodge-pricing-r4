@@ -1,6 +1,6 @@
 # lodge-pricing-r4
 
-Demo of dynamic nightly prices for four fictional safari lodges in a made-up
+Demo of dynamic nightly prices for five fictional safari lodges in a made-up
 conservancy in the Maasai Mara. A lodge costs more when more wildlife is near
 it. All data is synthetic.
 

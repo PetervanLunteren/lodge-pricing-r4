@@ -27,6 +27,7 @@ const LODGES = [
   // Ceiling below 1.3 × base, so the clamp shows in the demo.
   { name: 'Acacia Ridge Lodge', at: [6.5, 2.5], baseRate: 820, floor: 650, ceiling: 900 },
   { name: 'Plains Edge Camp', at: [2.0, 2.0], baseRate: 320, floor: 250, ceiling: 450 },
+  { name: 'Twiga Hill Camp', at: [7.0, 9.0], baseRate: 560, floor: 450, ceiling: 780 },
 ];
 
 // eventsPerDay sets how busy a camera is, rareFactor how often it sees the

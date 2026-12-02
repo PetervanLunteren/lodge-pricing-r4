@@ -159,7 +159,7 @@ test('observation IDs have no gaps', () => {
 });
 
 test('data.json has the expected shape', () => {
-  assert.equal(data.lodges.length, 4);
+  assert.equal(data.lodges.length, 5);
   assert.equal(data.deployments.length, 12);
   const animals = new Set(data.collarFixes.map((f) => f['individual-local-identifier']));
   assert.equal(animals.size, 5);
